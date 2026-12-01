@@ -4,7 +4,7 @@ main.wtbx-plugin {
   /* One gap between field GROUPS; a label sits tight to its own control
      (`.wtbx-field`), so the rhythm reads as grouped form, not an even list. */
   gap: 12px;
-  padding: 12px;
+  padding: 16px;
   box-sizing: border-box;
   /* The panel is a fixed 300x360 host area: let the body scroll rather than
      clip a long status message off the bottom (measured: the installed-state
