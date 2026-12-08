@@ -65,6 +65,22 @@ snippet to the clipboard instead, for placement in an Embed element.
   Website Toolbox admin — a `data-version="1.1"` marker and `?wtp=` page params.
   The plugin always builds the default `?p=` form, because that setting cannot be
   read from the forum URL.
+- **A custom forum domain cannot be verified from the browser.** The panel knows
+  a Website Toolbox forum when the host is on one of Website Toolbox's own
+  hosting domains (`src/lib/forumHost.ts`); for a custom domain it says so and
+  asks you to confirm the address before installing. That is deliberate: the
+  forum's `/js/mb/embed.js` answers without an `Access-Control-Allow-Origin`
+  header, so a fetch from the plugin cannot read it, and loading the script to
+  see whether it runs would execute the very code being vetted; the public API
+  needs an `x-api-key` on every path, so there is no host → forum lookup either.
+  A real check needs a Website Toolbox endpoint that allows this plugin's origin.
+
+## Runtime dependency
+
+The plugin itself makes no network requests. What it installs does: the snippet
+loads `<forum>/js/mb/embed.js` from the forum on every published page, so the
+published site depends on that URL staying reachable. Framer runs custom code on
+published pages only — the embed does not appear in the editor preview.
 
 ## Release
 
@@ -72,8 +88,39 @@ snippet to the clipboard instead, for placement in an Embed element.
 npm run pack       # → plugin.zip
 ```
 
-Upload `plugin.zip` at the [Marketplace dashboard](https://framer.com/marketplace/dashboard/plugins/)
-(“New Plugin”). Version bumps follow semver; record changes in `CHANGELOG.md`.
+### Submitting to the Framer Marketplace
+
+1. **Prepare** (Framer's pre-publish list): the icon and name are correct, every
+   core flow is tested, and the panel is checked in both light and dark mode.
+2. Sign in to Framer with the owner's account, open the
+   [Marketplace dashboard](https://framer.com/marketplace/dashboard/plugins/),
+   and choose **New Plugin**.
+3. `npm run pack` and upload the `plugin.zip` it writes.
+4. Fill in the listing: byline, English description, screenshots, tags,
+   **category = Integrations**, **price = Free**, support email, privacy-policy
+   URL. Note the plugin ID the dashboard shows — it is needed for any CORS
+   configuration on the Website Toolbox side.
+5. Submit. For an update, upload a new zip under **New Version**; version bumps
+   follow semver and are recorded in `CHANGELOG.md`.
+6. Required with the listing:
+   - **Privacy policy** — prominently linked, describing what the embed collects
+     and how it is used (Framer Community Terms §4.4). The plugin sends nothing
+     itself, but the snippet it installs loads a third-party script on the
+     published site, so disclose the Website Toolbox embed.
+   - **Support email** — a maintained address (Community Terms §4.1).
+   - **Listing name** — "[Brand] for Framer", never "Framer …" (Framer trademark
+     guidelines). The manifest name in `framer.json` is the plugin's name inside
+     the editor, which is a separate field from the listing name.
+
+**On the review step the docs disagree:** the help FAQ and Framer's launch post
+say plugins are published immediately with no review, while the *Publishing* and
+*CORS* developer pages describe an approval. Plan for a review.
+
+**If a Website Toolbox endpoint is added later** (for example to verify a custom
+forum domain), it must allow both Framer plugin origins —
+`https://[plugin-id].plugins.framercdn.com` (all users) and
+`https://[plugin-id]-[version-id].plugins.framercdn.com` (review and testing) —
+per Framer's CORS guide. Getting this wrong is a common submission failure.
 
 ## Structure
 
@@ -81,6 +128,8 @@ Upload `plugin.zip` at the [Marketplace dashboard](https://framer.com/marketplac
 |---|---|
 | `src/lib/embedUrl.ts` | Pure embed-URL/snippet builder (no DOM) — single source of truth |
 | `src/lib/embedUrl.test.ts` | Byte-match tests vs WT master rules |
+| `src/lib/forumHost.ts` | Website Toolbox hosting domains; hosted vs custom host |
+| `src/lib/customCode.ts` | Reads back whether our snippet is already installed |
 | `src/lib/installEmbed.ts` | Add to site → clipboard fallback decision |
-| `src/App.tsx` | Plugin UI (React) — inputs, preview, Add to site / Copy |
+| `src/App.tsx` | Plugin UI (React) — inputs, preview, confirm, Add to site / Copy |
 | `framer.json` | Plugin manifest (name, icon, canvas mode) |

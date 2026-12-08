@@ -10,6 +10,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning: [SemVer](ht
   the embed-URL preview moved into its own labelled surface instead of floating
   as bare text, and the installed-state message now says to publish the site to
   see the forum — Framer runs custom code on published pages only.
+- **Add to site** now confirms before it writes: the panel states that the embed
+  goes into Custom Code (body end) and runs on every published page, and the
+  write happens only on **Confirm & install** (Framer's publishing checklist
+  requires a confirmation before inserting or overwriting project custom code).
+- The panel follows the editor's theme: the status colours respond to
+  `data-framer-theme` (what framer.css itself flips `color-scheme` on) and the
+  focus ring uses the host's own `--framer-color-tint`, instead of hardcoded
+  colours that only read on the light panel.
 
 ### Fixed
 - The panel content sat flush against the panel's edges; it now carries a
@@ -22,6 +30,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning: [SemVer](ht
   0.6 → 0.8).
 - `vite-plugin-mkcert` removed from the dependencies — nothing imported it after
   the dev server moved to `vite-plugin-framer`.
+- A plain `http://` forum URL is refused instead of producing an `http://` script
+  src on the published site (Framer's checklist: use HTTPS).
+- The forum URL no longer silently chooses the script the published site loads:
+  the host is checked against Website Toolbox's own hosting domains, and a custom
+  domain — which the browser cannot verify — has to be confirmed in the panel
+  before anything is installed.
+- A custom-domain address is no longer treated as a Website Toolbox forum by a
+  substring match (`notwebsitetoolbox.com` and `…websitetoolbox.com.evil.example`
+  are custom domains).
 
 ### Added
 - Initial plugin: forum URL / page / full-width inputs with live embed-URL preview.
@@ -31,3 +48,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning: [SemVer](ht
 - **Copy code** — clipboard fallback with the WT admin-shaped snippet.
 - `buildEmbedUrl`/`buildEmbedCode` pure builders byte-matched to Website-Toolbox
   `data/js/wt_global/embed.js` (`updateEmbedCode`) on origin/master, pinned by vitest suite.
+- The panel reads the site's existing custom code (`framer.getCustomCode()` plus
+  `subscribeToCustomCode`) and says when the embed is already installed, or when
+  the user has turned it off in Framer's settings.
+- **Installing…** state on the confirm button while the write is in flight.
+- README: submission steps for the Framer Marketplace, the listing's required
+  privacy policy and support email, and the plugin's runtime dependency.

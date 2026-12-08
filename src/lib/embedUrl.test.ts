@@ -10,6 +10,7 @@ describe("buildEmbedUrl — WT master updateEmbedCode() byte-match rules", () =>
       ok: true,
       embedUrl: `${FORUM}/js/mb/embed.js`,
       pageParam: null,
+      hostname: "acme.websitetoolbox.com",
     })
   })
 
@@ -63,11 +64,28 @@ describe("buildEmbedUrl — WT master updateEmbedCode() byte-match rules", () =>
   it("accepts real hosts: subdomains, punycode, explicit port", () => {
     for (const good of [
       "https://beta38.websitetoolbox.com",
-      "http://forum.example.co.uk:8080",
+      "https://forum.example.co.uk:8080",
       "https://xn--fsq.com",
     ]) {
       expect(buildEmbedUrl({ forumUrl: good }).ok, good).toBe(true)
     }
+  })
+
+  it("https only: a plain http forum URL is refused, never emitted", () => {
+    // The published site's custom code must not carry an http script src.
+    for (const bad of [
+      "http://acme.websitetoolbox.com",
+      "http://forum.example.co.uk:8080",
+    ]) {
+      const r = buildEmbedUrl({ forumUrl: bad })
+      expect(r.ok, bad).toBe(false)
+      if (!r.ok) expect(r.error).toContain("https")
+    }
+  })
+
+  it("https only: a bare host is normalized to https, not left protocol-relative", () => {
+    const r = buildEmbedUrl({ forumUrl: "acme.websitetoolbox.com" })
+    expect(r.ok && r.embedUrl).toBe(`${FORUM}/js/mb/embed.js`)
   })
 
   it("fullwidth rule: unchecked → ?fullwidth=0 appended", () => {

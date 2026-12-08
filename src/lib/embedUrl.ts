@@ -20,7 +20,13 @@ export interface EmbedUrlInput {
 }
 
 export type EmbedUrlResult =
-  | { ok: true; embedUrl: string; pageParam: string | null }
+  | {
+      ok: true
+      embedUrl: string
+      pageParam: string | null
+      /** The forum's hostname, for the Website Toolbox host check. */
+      hostname: string
+    }
   | { ok: false; error: string }
 
 /** WT master altEmbedParam: '?p=' normally, '?wtp=' when alt_embed_param is on. */
@@ -113,8 +119,11 @@ export function buildEmbedUrl(input: EmbedUrlInput): EmbedUrlResult {
   } catch {
     return { ok: false, error: `"${input.forumUrl}" is not a valid URL.` }
   }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-    return { ok: false, error: `"${input.forumUrl}" must be an http(s) address.` }
+  if (parsed.protocol !== "https:") {
+    return {
+      ok: false,
+      error: `"${input.forumUrl}" must be an https address — a Website Toolbox forum is always served over https, and the embed is only installed over https.`,
+    }
   }
   if (!HOSTNAME_RE.test(parsed.hostname)) {
     return {
@@ -141,7 +150,7 @@ export function buildEmbedUrl(input: EmbedUrlInput): EmbedUrlResult {
     embedUrl += "fullwidth=0"
   }
 
-  return { ok: true, embedUrl, pageParam }
+  return { ok: true, embedUrl, pageParam, hostname: parsed.hostname }
 }
 
 export type EmbedCodeResult =

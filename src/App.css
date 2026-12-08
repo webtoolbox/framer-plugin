@@ -48,17 +48,18 @@ main.wtbx-plugin {
   height: 32px;
   padding: 6px 8px;
   border-radius: 6px;
-  border: 1px solid rgba(128, 128, 128, 0.4);
+  border: 1px solid var(--framer-color-divider, rgba(128, 128, 128, 0.4));
   font-size: 12px;
   box-sizing: border-box;
   /* framer.css sets `outline: none` + caret-color resolves to WHITE on the
      white panel → a focused field was visually INDISTINGUISHABLE from an
-     unfocused one (user: "I type, nothing happens"). Make focus + caret visible. */
-  caret-color: #2b5cff;
+     unfocused one (user: "I type, nothing happens"). Make focus + caret visible,
+     in the host's own tint so it stays legible on the dark panel too. */
+  caret-color: var(--framer-color-tint, #2b5cff);
 }
 .wtbx-plugin input[type="url"]:focus,
 .wtbx-plugin input[type="text"]:focus {
-  outline: 2px solid #2b5cff;
+  outline: 2px solid var(--framer-color-tint, #2b5cff);
   outline-offset: 1px;
 }
 
@@ -80,8 +81,8 @@ main.wtbx-plugin {
   word-break: break-all;
   padding: 6px 8px;
   border-radius: 6px;
-  border: 1px solid rgba(128, 128, 128, 0.25);
-  background: rgba(128, 128, 128, 0.08);
+  border: 1px solid var(--framer-color-divider, rgba(128, 128, 128, 0.25));
+  background: var(--framer-color-bg-secondary, rgba(128, 128, 128, 0.08));
   max-height: 54px;
   overflow-y: auto;
 }
@@ -112,5 +113,37 @@ main.wtbx-plugin {
   font-size: 11px;
   line-height: 1.45;
   color: #cf222e;
+  margin: 0;
+}
+
+/* The editor's theme reaches the panel as `data-framer-theme` — that is what
+   framer.css itself flips `color-scheme` on — so the status colours follow it.
+   (Not `prefers-color-scheme`: that tracks the OS, not the editor's theme, and
+   the build minifier rewrites `light-dark()` into exactly that media query.)
+   The plain values above stay as the light/default rendering. */
+[data-framer-theme="dark"] .wtbx-status-ok,
+[data-framer-theme="dark"].wtbx-status-ok {
+  color: #3fb950;
+}
+
+[data-framer-theme="dark"] .wtbx-status-error,
+[data-framer-theme="dark"].wtbx-status-error {
+  color: #ff7b72;
+}
+
+/* The confirmation step that precedes writing site-wide custom code. */
+.wtbx-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--framer-color-divider, rgba(128, 128, 128, 0.25));
+  background: var(--framer-color-bg-secondary, rgba(128, 128, 128, 0.08));
+}
+
+.wtbx-confirm-title {
+  font-size: 12px;
+  font-weight: 600;
   margin: 0;
 }
