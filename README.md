@@ -12,8 +12,8 @@ Adds your embedded forum to a Framer site in two clicks — no manual code pasti
   the panel says to paste it into an Embed element.
 - **Copy code** — copies the same snippet to the clipboard for manual placement
   (e.g. inside an Embed component on a specific page).
-- Inputs: **Forum URL** (required), **Page** (optional — a forum page to open),
-  **Full width** (toggle → `?fullwidth=0`).
+- Inputs: **Website Toolbox Forum Address** (required), **Page** (optional — a
+  forum page to open), **Full width** (toggle → `?fullwidth=0`).
 
 The generated URL is a **byte-match of the WT admin "Embed" page logic**
 (`data/js/wt_global/embed.js` → `updateEmbedCode()` on the Website-Toolbox repo's

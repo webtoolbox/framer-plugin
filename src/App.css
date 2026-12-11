@@ -23,8 +23,7 @@ main.wtbx-plugin {
   min-width: 0;
 }
 
-.wtbx-plugin label,
-.wtbx-preview-label {
+.wtbx-plugin label {
   font-size: 12px;
   font-weight: 600;
 }
@@ -71,21 +70,6 @@ main.wtbx-plugin {
 
 /* checkbox: no override needed — framer.css already ships a native
    appearance:none 14x14 styled checkbox (an earlier width:auto made it 0x0). */
-
-/* The preview is OUTPUT, so it gets its own surface — as bare text it read as
-   stray copy floating between the checkbox and the buttons. */
-.wtbx-preview {
-  display: block;
-  font-size: 10.5px;
-  line-height: 1.45;
-  word-break: break-all;
-  padding: 6px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--framer-color-divider, rgba(128, 128, 128, 0.25));
-  background: var(--framer-color-bg-secondary, rgba(128, 128, 128, 0.08));
-  max-height: 54px;
-  overflow-y: auto;
-}
 
 .wtbx-actions {
   display: flex;

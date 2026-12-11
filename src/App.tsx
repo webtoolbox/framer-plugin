@@ -156,7 +156,7 @@ export function App() {
   return (
     <main className="wtbx-plugin">
       <div className="wtbx-field">
-        <label htmlFor="wtx-forum-url">Forum URL</label>
+        <label htmlFor="wtx-forum-url">Website Toolbox Forum Address</label>
         <input
           id="wtx-forum-url"
           type="url"
@@ -199,11 +199,6 @@ export function App() {
 
       {liveError && <p className="wtbx-status-error">{liveError}</p>}
 
-      {host?.kind === "hosted" && (
-        <p className="wtbx-note">
-          Website Toolbox forum on <b>{host.domain}</b>.
-        </p>
-      )}
       {customHost && (
         <p className="wtbx-note">
           <b>{customHost}</b> is a custom domain, which this plugin cannot
@@ -218,21 +213,6 @@ export function App() {
             ? "The forum embed is installed on this site, but it is turned off in Framer's Custom Code settings. Framer does not let a plugin switch it back on — enable it there."
             : "The forum embed is already installed on this site (Custom Code, body end). Installing again replaces it."}
         </p>
-      )}
-
-      {preview.ok && (
-        <div className="wtbx-field">
-          <span className="wtbx-preview-label" id="wtx-embed-url-label">
-            Embed URL
-          </span>
-          <code
-            className="wtbx-preview"
-            aria-labelledby="wtx-embed-url-label"
-            title={preview.embedUrl}
-          >
-            {preview.embedUrl}
-          </code>
-        </div>
       )}
 
       {confirming ? (

@@ -111,7 +111,7 @@ function resolvePageParam(
 export function buildEmbedUrl(input: EmbedUrlInput): EmbedUrlResult {
   const forumUrl = normalizeForumUrl(input.forumUrl)
   if (!forumUrl) {
-    return { ok: false, error: "Enter your forum URL (e.g. https://acme.websitetoolbox.com)." }
+    return { ok: false, error: "Enter your Website Toolbox forum address (e.g. https://acme.websitetoolbox.com)." }
   }
   let parsed: URL
   try {

@@ -6,10 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning: [SemVer](ht
 ## [0.1.0] — Unreleased
 
 ### Changed
+- The address field is labelled **Website Toolbox Forum Address** (was "Forum
+  URL"): the panel no longer says "Website Toolbox forum on websitetoolbox.com."
+  once a hosted address is recognised, and it no longer shows the embed URL — the
+  user supplies the address and does not need it read back.
 - Panel UI pass: grouped field spacing (a label now sits with its own control),
-  the embed-URL preview moved into its own labelled surface instead of floating
-  as bare text, and the installed-state message now says to publish the site to
-  see the forum — Framer runs custom code on published pages only.
+  and the installed-state message now says to publish the site to see the forum —
+  Framer runs custom code on published pages only.
 - **Add to site** now confirms before it writes: the panel states that the embed
   goes into Custom Code (body end) and runs on every published page, and the
   write happens only on **Confirm & install** (Framer's publishing checklist

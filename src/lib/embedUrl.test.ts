@@ -130,10 +130,10 @@ describe("buildEmbedUrl — WT master updateEmbedCode() byte-match rules", () =>
     }
   })
 
-  it("empty forum URL → guidance error", () => {
+  it("empty Website Toolbox forum address → guidance error", () => {
     const r = buildEmbedUrl({ forumUrl: "   " })
     expect(r.ok).toBe(false)
-    if (!r.ok) expect(r.error).toContain("forum URL")
+    if (!r.ok) expect(r.error).toContain("Website Toolbox forum address")
   })
 
   it("garbage forum URL → invalid URL error", () => {
