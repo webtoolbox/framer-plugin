@@ -20,7 +20,6 @@ interface Status {
 
 export function App() {
   const [forumUrl, setForumUrl] = useState("")
-  const [page, setPage] = useState("")
   const [fullWidth, setFullWidth] = useState(true)
   const [status, setStatus] = useState<Status>({ kind: "idle", message: "" })
   // Add to site writes site-wide custom code, so it stops here for a
@@ -35,8 +34,8 @@ export function App() {
   })
 
   const preview = useMemo(
-    () => buildEmbedUrl({ forumUrl, page, fullWidth }),
-    [forumUrl, page, fullWidth],
+    () => buildEmbedUrl({ forumUrl, fullWidth }),
+    [forumUrl, fullWidth],
   )
   // Live validation: show WHY the preview/buttons are unavailable while typing
   // (otherwise invalid input just silently hides the preview — no feedback).
@@ -77,7 +76,7 @@ export function App() {
   }
 
   const handleAddToSite = () => {
-    const built = buildEmbedCode({ forumUrl, page, fullWidth })
+    const built = buildEmbedCode({ forumUrl, fullWidth })
     if (!built.ok) {
       setStatus({ kind: "error", message: built.error })
       return
@@ -88,7 +87,7 @@ export function App() {
   }
 
   const handleConfirmInstall = async () => {
-    const built = buildEmbedCode({ forumUrl, page, fullWidth })
+    const built = buildEmbedCode({ forumUrl, fullWidth })
     if (!built.ok) {
       resetForm()
       setStatus({ kind: "error", message: built.error })
@@ -135,7 +134,7 @@ export function App() {
   }
 
   const handleCopy = async () => {
-    const built = buildEmbedCode({ forumUrl, page, fullWidth })
+    const built = buildEmbedCode({ forumUrl, fullWidth })
     if (!built.ok) {
       setStatus({ kind: "error", message: built.error })
       return
@@ -164,22 +163,6 @@ export function App() {
           value={forumUrl}
           onChange={(e) => {
             setForumUrl(e.target.value)
-            resetForm()
-          }}
-        />
-      </div>
-
-      <div className="wtbx-field">
-        <label htmlFor="wtx-page">
-          Page <span className="wtbx-hint">(optional)</span>
-        </label>
-        <input
-          id="wtx-page"
-          type="text"
-          placeholder="topic/123"
-          value={page}
-          onChange={(e) => {
-            setPage(e.target.value)
             resetForm()
           }}
         />

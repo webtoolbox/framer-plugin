@@ -28,12 +28,6 @@ main.wtbx-plugin {
   font-weight: 600;
 }
 
-.wtbx-hint {
-  font-weight: 400;
-  /* 0.6 fell below WCAG AA (axe: serious colour-contrast on the hint label). */
-  opacity: 0.8;
-}
-
 .wtbx-note {
   font-size: 11px;
   line-height: 1.45;

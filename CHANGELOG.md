@@ -6,6 +6,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning: [SemVer](ht
 ## [0.1.0] — Unreleased
 
 ### Changed
+- The **Page** input (WT admin's "Which forum page do you want to embed?") is
+  removed, so the panel builds only `<forum>/js/mb/embed.js` and the embedded
+  forum opens its home page. Neither the WordPress plugin nor the Shopify app
+  offers a forum-page choice, so this panel doesn't either — this also drops the
+  `#<path>` fragment, the `?p=` / `?wtp=` handling and their tests.
 - The address field is labelled **Website Toolbox Forum Address** (was "Forum
   URL"): the panel no longer says "Website Toolbox forum on websitetoolbox.com."
   once a hosted address is recognised, and it no longer shows the embed URL — the
@@ -25,12 +30,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning: [SemVer](ht
 ### Fixed
 - The panel content sat flush against the panel's edges; it now carries a
   consistent internal padding, so nothing touches the edges.
-- A malformed `%`-escape in the **Page** field (e.g. `page?p=%`) no longer
-  throws — it reports an invalid-escape error instead of blanking the panel.
 - **Add to site** is disabled when the account cannot install Custom Code, with
   a note pointing at **Copy code**, instead of failing after the click.
-- The optional-field hint met neither WCAG AA nor the panel's contrast (opacity
-  0.6 → 0.8).
 - `vite-plugin-mkcert` removed from the dependencies — nothing imported it after
   the dev server moved to `vite-plugin-framer`.
 - A plain `http://` forum URL is refused instead of producing an `http://` script
@@ -44,7 +45,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning: [SemVer](ht
   are custom domains).
 
 ### Added
-- Initial plugin: forum URL / page / full-width inputs with live embed-URL preview.
+- Initial plugin: the Website Toolbox forum address input and the full-width toggle.
 - **Add to site** — injects the WT embed snippet via Framer `setCustomCode` (bodyEnd).
   Custom Code is gated behind a paid Framer plan, so a refused install falls back
   to copying the snippet to the clipboard and pointing at manual placement.

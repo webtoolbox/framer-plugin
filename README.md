@@ -12,14 +12,17 @@ Adds your embedded forum to a Framer site in two clicks — no manual code pasti
   the panel says to paste it into an Embed element.
 - **Copy code** — copies the same snippet to the clipboard for manual placement
   (e.g. inside an Embed component on a specific page).
-- Inputs: **Website Toolbox Forum Address** (required), **Page** (optional — a
-  forum page to open), **Full width** (toggle → `?fullwidth=0`).
+- Inputs: **Website Toolbox Forum Address** (required) and **Full width**
+  (toggle → `?fullwidth=0`). There is deliberately no forum-page picker: the
+  panel only builds `<forum>/js/mb/embed.js`, so the embed opens the forum home,
+  matching what the WordPress plugin (`//<forum>/js/mb/embed.js`) and the
+  Shopify app (`<forumUrl>/js/mb/embed.js`) ship.
 
 The generated URL is a **byte-match of the WT admin "Embed" page logic**
 (`data/js/wt_global/embed.js` → `updateEmbedCode()` on the Website-Toolbox repo's
-`origin/master`), and the snippet reproduces the admin snippet's shape
-(`cgi-bin/members/mb/embed`). Both are pinned by the unit tests in
-`src/lib/embedUrl.test.ts`.
+`origin/master`), for the inputs the panel has (address + full-width), and the
+snippet reproduces the admin snippet's shape (`cgi-bin/members/mb/embed`). Both
+are pinned by the unit tests in `src/lib/embedUrl.test.ts`.
 
 ## Development
 
@@ -61,10 +64,11 @@ snippet to the clipboard instead, for placement in an Embed element.
 
 ## Known limitations
 
-- A forum with the `alt_embed_param` setting gets a different snippet from the
-  Website Toolbox admin — a `data-version="1.1"` marker and `?wtp=` page params.
-  The plugin always builds the default `?p=` form, because that setting cannot be
-  read from the forum URL.
+- **No per-page embed.** The admin's "Which forum page do you want to embed?"
+  input (a `#<path>` fragment, and the `?p=` / `?wtp=` forms behind the forum's
+  `alt_embed_param` setting) is not offered here, so the embedded forum always
+  opens its home page. Neither the WordPress plugin nor the Shopify app exposes
+  a forum-page choice either.
 - **A custom forum domain cannot be verified from the browser.** The panel knows
   a Website Toolbox forum when the host is on one of Website Toolbox's own
   hosting domains (`src/lib/forumHost.ts`); for a custom domain it says so and
