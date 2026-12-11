@@ -6,6 +6,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/); versioning: [SemVer](ht
 ## [0.1.0] — Unreleased
 
 ### Changed
+- The panel names the two placements instead of only offering the site-wide
+  install: **Add to every page** (Custom Code, body end) and **Copy code** →
+  paste into a Framer **Embed component** where the forum should appear. A
+  position inside a page can only come from the Embed component — the Custom
+  Code API injects at the start or end of the head or body and nothing finer —
+  which is also how the WordPress plugin's Elementor HTML widget works (WP
+  itself renders the forum in the page's *content* slot, never at the end of the
+  body). The confirmation and installed-state messages now say where the
+  site-wide snippet lands.
 - The **Page** input (WT admin's "Which forum page do you want to embed?") is
   removed, so the panel builds only `<forum>/js/mb/embed.js` and the embedded
   forum opens its home page. Neither the WordPress plugin nor the Shopify app

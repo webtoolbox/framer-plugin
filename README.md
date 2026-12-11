@@ -5,13 +5,20 @@ Adds your embedded forum to a Framer site in two clicks — no manual code pasti
 
 ## What it does
 
-- **Add to site** — generates a WT-admin-shaped embed snippet and injects it
-  into the published site's custom code (`bodyEnd`), using Framer's official
-  `setCustomCode` plugin API. Custom Code is gated behind a paid Framer plan, so
-  when the install is refused the snippet is copied to the clipboard instead and
-  the panel says to paste it into an Embed element.
-- **Copy code** — copies the same snippet to the clipboard for manual placement
-  (e.g. inside an Embed component on a specific page).
+- **Add to every page** — generates a WT-admin-shaped embed snippet and injects
+  it into the published site's custom code (`bodyEnd`), using Framer's official
+  `setCustomCode` plugin API, so it loads on every published page (after each
+  page's own content, since that is the only slot Custom Code offers). Custom
+  Code is gated behind a paid Framer plan, so when the install is refused the
+  snippet is copied to the clipboard instead and the panel names the Embed
+  component route.
+- **Copy code** — copies the same snippet for placement in a Framer **Embed
+  component** (Insert → Embed, set to HTML) at the spot on the page where the
+  forum should appear. This is the only way to choose a position *inside* a page:
+  the Custom Code API injects at the start or end of the head or body, nothing
+  finer. It is the same route the WordPress plugin gives you with an Elementor
+  HTML widget (where the WP plugin itself renders the forum in the page's
+  content slot, never at the end of the body).
 - Inputs: **Website Toolbox Forum Address** (required) and **Full width**
   (toggle → `?fullwidth=0`). There is deliberately no forum-page picker: the
   panel only builds `<forum>/js/mb/embed.js`, so the embed opens the forum home,

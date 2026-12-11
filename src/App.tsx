@@ -22,7 +22,7 @@ export function App() {
   const [forumUrl, setForumUrl] = useState("")
   const [fullWidth, setFullWidth] = useState(true)
   const [status, setStatus] = useState<Status>({ kind: "idle", message: "" })
-  // Add to site writes site-wide custom code, so it stops here for a
+  // Add to every page writes site-wide custom code, so it stops here for a
   // confirmation first — Framer's publishing checklist requires one before an
   // action that overwrites or inserts project custom code.
   const [confirming, setConfirming] = useState(false)
@@ -110,9 +110,8 @@ export function App() {
       setStatus({
         kind: "ok",
         message:
-          "Forum embed added to your site's custom code (body end). " +
-          "Publish your site to see the forum — custom code runs on the " +
-          "published pages.",
+          "Forum embed added to your site's custom code, so it loads on every " +
+          "published page. Publish the site to see the forum.",
       })
     } else if (result.status === "copied") {
       setStatus({
@@ -120,7 +119,7 @@ export function App() {
         message:
           `Couldn't add it to the site automatically (${result.reason}). ` +
           "The embed code is on your clipboard — paste it into an Embed " +
-          "element on the page instead.",
+          "component where the forum should appear instead.",
       })
     } else {
       setStatus({
@@ -128,7 +127,7 @@ export function App() {
         message:
           `Couldn't add it to the site automatically (${result.reason}), and ` +
           "the clipboard is unavailable too. Copy the embed code from your " +
-          "forum's admin Embed page and paste it into an Embed element.",
+          "forum's admin Embed page and paste it into an Embed component.",
       })
     }
   }
@@ -194,19 +193,21 @@ export function App() {
         <p className={installState.disabled ? "wtbx-status-error" : "wtbx-status-ok"}>
           {installState.disabled
             ? "The forum embed is installed on this site, but it is turned off in Framer's Custom Code settings. Framer does not let a plugin switch it back on — enable it there."
-            : "The forum embed is already installed on this site (Custom Code, body end). Installing again replaces it."}
+            : "The forum embed is already installed on this site (Custom Code body end — every page). Installing again replaces it."}
         </p>
       )}
 
       {confirming ? (
         <div className="wtbx-confirm">
-          <p className="wtbx-confirm-title">
-            Add the forum to your site's custom code?
-          </p>
+          <p className="wtbx-confirm-title">Add the forum to every page?</p>
           <p className="wtbx-note">
             This adds the Website Toolbox embed script to <b>Custom Code (body
-            end)</b>, so it runs on every published page of this site. Publish
-            the site to see it.
+            end)</b>, so it loads on every published page — after that page's
+            own content. Publish the site to see it.
+          </p>
+          <p className="wtbx-note">
+            To put the forum at one spot on a single page instead, cancel and
+            use <b>Copy code</b> with an Embed component.
           </p>
           {customHost && (
             <>
@@ -250,7 +251,7 @@ export function App() {
                 : "Automatic install isn't available for this account — use Copy code."
             }
           >
-            Add to site
+            Add to every page
           </button>
           <button onClick={handleCopy} disabled={!preview.ok}>
             Copy code
@@ -258,11 +259,19 @@ export function App() {
         </div>
       )}
 
+      {preview.ok && !confirming && (
+        <p className="wtbx-note">
+          For one page, use <b>Copy code</b> and paste it into an Embed
+          component where the forum should appear (Insert → Embed, then set it
+          to HTML).
+        </p>
+      )}
+
       {preview.ok && !canInstall && (
         <p className="wtbx-note">
           Automatic install isn't available for this account (Custom Code needs
-          a paid Framer plan or edit permission) — use <b>Copy code</b> and
-          paste it into an Embed element.
+          a paid Framer plan or edit permission) — use <b>Copy code</b> with an
+          Embed component instead.
         </p>
       )}
 
