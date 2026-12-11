@@ -1,37 +1,39 @@
 import { describe, expect, it } from "vitest"
-import { buildEmbedUrl } from "./embedUrl.ts"
+import { validateForumAddress } from "./embedUrl.ts"
 import { forumScriptUrl } from "./forumComponent.ts"
 
 const FORUM = "https://acme.websitetoolbox.com"
 
-describe("buildEmbedUrl — WT master updateEmbedCode() byte-match rules", () => {
-  it("base rule: <forum>/js/mb/embed.js, full width default", () => {
-    const r = buildEmbedUrl({ forumUrl: FORUM })
+describe("validateForumAddress", () => {
+  it("accepts a forum address and reports the script the page will load", () => {
+    const r = validateForumAddress(FORUM)
     expect(r).toEqual({
       ok: true,
-      embedUrl: `${FORUM}/js/mb/embed.js`,
+      address: FORUM,
       hostname: "acme.websitetoolbox.com",
+      scriptUrl: `${FORUM}/js/mb/embed.js`,
     })
   })
 
   it("normalizes: trailing slashes stripped, missing protocol added", () => {
-    const a = buildEmbedUrl({ forumUrl: "https://acme.websitetoolbox.com///" })
-    const b = buildEmbedUrl({ forumUrl: "acme.websitetoolbox.com" })
-    expect(a.ok && a.embedUrl).toBe(`${FORUM}/js/mb/embed.js`)
-    expect(b.ok && b.embedUrl).toBe(`${FORUM}/js/mb/embed.js`)
+    for (const raw of [`${FORUM}///`, `  ${FORUM}  `, "acme.websitetoolbox.com"]) {
+      const r = validateForumAddress(raw)
+      expect(r.ok, raw).toBe(true)
+      if (r.ok) {
+        expect(r.address).toBe(FORUM)
+        expect(r.scriptUrl).toBe(`${FORUM}/js/mb/embed.js`)
+      }
+    }
   })
 
-  it("no page rule: a forum page is not part of the panel's URL", () => {
-    // The panel deliberately offers no per-page embed (neither the WordPress
-    // plugin nor the Shopify app does), so the builder cannot emit a "#<path>"
-    // fragment at all — the embed always opens the forum home.
-    const r = buildEmbedUrl({ forumUrl: FORUM })
-    expect(r.ok && r.embedUrl).not.toContain("#")
+  it("the reported script URL is the component's own rule (one source of truth)", () => {
+    for (const raw of [FORUM, `${FORUM}/`, "acme.websitetoolbox.com", "http://acme.websitetoolbox.com"]) {
+      const r = validateForumAddress(raw)
+      if (r.ok) expect(r.scriptUrl).toBe(forumScriptUrl(raw))
+    }
   })
 
   it("rejects garbage the browser WHATWG URL() would accept (host sanity)", () => {
-    // Chrome parses these (percent-encoding / bare punctuation hosts) while
-    // node throws — the hostname check must reject them in BOTH runtimes.
     for (const bad of [
       "https://not a url!!",
       "https://exa mple.com",
@@ -40,8 +42,7 @@ describe("buildEmbedUrl — WT master updateEmbedCode() byte-match rules", () =>
       "https://a..b",
       "ftp://files.websitetoolbox.com",
     ]) {
-      const r = buildEmbedUrl({ forumUrl: bad })
-      expect(r.ok, bad).toBe(false)
+      expect(validateForumAddress(bad).ok, bad).toBe(false)
     }
   })
 
@@ -51,61 +52,30 @@ describe("buildEmbedUrl — WT master updateEmbedCode() byte-match rules", () =>
       "https://forum.example.co.uk:8080",
       "https://xn--fsq.com",
     ]) {
-      expect(buildEmbedUrl({ forumUrl: good }).ok, good).toBe(true)
+      expect(validateForumAddress(good).ok, good).toBe(true)
     }
   })
 
-  it("https only: a plain http forum URL is refused, never emitted", () => {
-    // The published site's custom code must not carry an http script src.
-    for (const bad of [
-      "http://acme.websitetoolbox.com",
-      "http://forum.example.co.uk:8080",
-    ]) {
-      const r = buildEmbedUrl({ forumUrl: bad })
+  it("https only: a plain http address is refused, never emitted", () => {
+    for (const bad of ["http://acme.websitetoolbox.com", "http://forum.example.co.uk:8080"]) {
+      const r = validateForumAddress(bad)
       expect(r.ok, bad).toBe(false)
       if (!r.ok) expect(r.error).toContain("https")
     }
   })
 
-  it("https only: a bare host is normalized to https, not left protocol-relative", () => {
-    const r = buildEmbedUrl({ forumUrl: "acme.websitetoolbox.com" })
-    expect(r.ok && r.embedUrl).toBe(`${FORUM}/js/mb/embed.js`)
-  })
-
-  it("parity: the component's runtime URL rule matches the validator's", () => {
-    // The installed component builds this URL at runtime from its property
-    // control; if the two rules ever drift, the panel would validate one URL and
-    // the published page would load another.
-    for (const input of [
-      { forumUrl: FORUM, fullWidth: true },
-      { forumUrl: FORUM, fullWidth: false },
-      { forumUrl: `${FORUM}/`, fullWidth: true },
-      { forumUrl: "acme.websitetoolbox.com", fullWidth: false },
-    ]) {
-      const built = buildEmbedUrl(input)
-      expect(built.ok, JSON.stringify(input)).toBe(true)
-      if (built.ok) expect(forumScriptUrl(input.forumUrl, input.fullWidth)).toBe(built.embedUrl)
-    }
-  })
-
-  it("fullwidth rule: unchecked → ?fullwidth=0 appended", () => {
-    const r = buildEmbedUrl({ forumUrl: FORUM, fullWidth: false })
-    expect(r.ok && r.embedUrl).toBe(`${FORUM}/js/mb/embed.js?fullwidth=0`)
-  })
-
-  it("fullwidth rule: checked (the default) → no query at all", () => {
-    const r = buildEmbedUrl({ forumUrl: FORUM, fullWidth: true })
-    expect(r.ok && r.embedUrl).toBe(`${FORUM}/js/mb/embed.js`)
-  })
-
-  it("empty Website Toolbox forum address → guidance error", () => {
-    const r = buildEmbedUrl({ forumUrl: "   " })
+  it("empty address → guidance error naming the field", () => {
+    const r = validateForumAddress("   ")
     expect(r.ok).toBe(false)
     if (!r.ok) expect(r.error).toContain("Website Toolbox forum address")
   })
 
-  it("garbage forum URL → invalid URL error", () => {
-    const r = buildEmbedUrl({ forumUrl: "http://" })
-    expect(r.ok).toBe(false)
+  it("garbage URL → invalid URL error", () => {
+    expect(validateForumAddress("http://").ok).toBe(false)
+  })
+
+  it("does not carry a full-width flag any more (it was inert on Framer)", () => {
+    const r = validateForumAddress(FORUM)
+    expect(r.ok && r.scriptUrl).not.toContain("fullwidth")
   })
 })

@@ -9,19 +9,31 @@ Adds your embedded forum to a Framer site in two clicks — no manual code pasti
   copy-paste: the plugin creates a small code component in the project
   (`WebsiteToolboxForum.tsx`) and inserts **one instance of it into the current
   page** via Framer's `createCodeFile` + `addComponentInstance` APIs, then selects
-  and sizes it. Press the button again with that layer selected and it updates the
-  existing instance instead of adding a second forum.
+  and sizes it.
+- **No stacking.** If the page you are on already carries a forum layer, the action
+  becomes **Update this forum's address** and writes the new address onto that
+  layer instead of adding a second forum. The plugin reads the page from the
+  selection's ancestor chain (Framer's plugin API exposes no current-page
+  accessor) and checks every instance of ours for the same page; when nothing is
+  selected the page cannot be resolved, so the panel says a forum layer already
+  exists in the project and names that limit instead of pretending to know.
 - **The forum renders at runtime**, not from static markup: the component injects
   `div#wtEmbedCode` + `script#embedded_forum` into its own box and the forum's own
   `/js/mb/embed.js` builds the forum iframe inside it — the same runtime injection
   the WordPress plugin does (`js/forum-embed.js`), and the shape WT's
-  `embed_uncompiled.js` looks for. `Full width` (unchecked) becomes `?fullwidth=0`
-  on that script URL.
-- Inputs: **Website Toolbox Forum Address** (required) and **Full width**. There
-  is deliberately no forum-page picker: the component only builds
-  `<forum>/js/mb/embed.js`, so the embed opens the forum home, matching what the
-  WordPress plugin (`//<forum>/js/mb/embed.js`) and the Shopify app
-  (`<forumUrl>/js/mb/embed.js`) ship.
+  `embed_uncompiled.js` looks for.
+- **It says so when the forum cannot load**, instead of leaving an empty box: the
+  component shows a link to the forum if the script never renders its iframe
+  (blocked, offline, or a wrong address), and carries a `<noscript>` link in the
+  markup for a visitor with JavaScript off.
+- Input: **Website Toolbox Forum Address** (required). There is deliberately no
+  forum-page picker: the component only builds `<forum>/js/mb/embed.js`, so the
+  embed opens the forum home, matching what the WordPress plugin
+  (`//<forum>/js/mb/embed.js`) and the Shopify app (`<forumUrl>/js/mb/embed.js`)
+  ship. There is no full-width toggle either: measured against the real embed
+  logic, `?fullwidth=0` changes nothing on Framer (identical geometry either way)
+  — it is a website-builder container/title override, and a Framer page has no
+  such container.
 
 **Why not Custom Code?** Framer's `setCustomCode` takes exactly
 `headStart | headEnd | bodyStart | bodyEnd` and nothing finer, so a snippet
@@ -31,10 +43,12 @@ is the only page-scoped option the plugin API offers.
 
 The script URL rule is a **byte-match of the WT admin "Embed" page logic**
 (`data/js/wt_global/embed.js` → `updateEmbedCode()` on the Website-Toolbox repo's
-`origin/master`) for the inputs the panel has. The panel validates with
-`buildEmbedUrl` and the component builds the same URL at runtime; the unit suite
-in `src/lib/embedUrl.test.ts` pins the two against each other by *executing* the
-generated component's own function.
+`origin/master`): `<forum>/js/mb/embed.js`, and the paste-ready snippet
+(`src/lib/snippet.ts`) is that page's shape. The rule lives in one place —
+`forumScriptUrl` in `src/lib/forumComponent.ts` — which both the panel's
+validation and the component's runtime copy derive from; the unit suite *executes*
+the generated component's own function and compares it with the panel's, so a drift
+in either copy fails the build.
 
 ## Development
 
@@ -70,12 +84,18 @@ from there:
    the plugin creates `WebsiteToolboxForum.tsx` in the project, inserts one
    instance of it on the page you are on, selects it and sizes it to the page
    width. Move or resize the layer as you like. Publish the site to see the forum
-   — a code component renders on the published site, not in the editor canvas.
+   in its final form. (A Framer code component is a real React component, so it
+   renders in the editor canvas too — scripts run there, and the forum may load;
+   what the editor canvas shows for our component is **not** machine-verified here,
+   see the limitations below.)
 
 **Add forum to this page** writes a code file and a layer, so it stops for a
 confirmation first, and it is gated on Framer's own permission check
-(`createCodeFile`, `addComponentInstance`, `setAttributes`). An account without
-those permissions sees why, and nothing is written.
+(`createCodeFile`, `addComponentInstance`, `setAttributes`). An account that fails
+that check — the plan does not include code components, or the role cannot add
+layers — gets **Copy code** instead: the same snippet without the plugin, to paste
+into an **Embed** component (Insert → Embed, HTML). Nothing is written without the
+permission, and a refused insert is reported and points at the same fallback.
 
 ## Known limitations
 
@@ -93,10 +113,18 @@ those permissions sees why, and nothing is written.
   and a file that exists but does not export `WebsiteToolboxForum` is reported
   rather than replaced.
 - **The real Framer editor leg is not machine-verified.** The panel is exercised
-  in a mock host (30 checks) and the generated component's runtime is exercised
-  in a real browser against the real embed logic (13 checks), but Framer's own
-  canvas/compile step for a plugin-created code file needs an editor session,
-  which this sandbox cannot mint.
+  in a mock host (31 checks) and the generated component's runtime is exercised in
+  a real browser against the real embed logic (19 checks), but Framer's own
+  canvas/compile step for a plugin-created code file, and what the editor canvas
+  shows for it, need an editor session this sandbox cannot mint.
+- **The stacking guard is as exact as the plugin API allows.** Framer gives a
+  plugin no current-page accessor, so the page is resolved from the selection's
+  ancestor chain. With something selected (the normal case when pressing the
+  action) the guard is exact; with nothing selected and a forum layer already in
+  the project, the panel states that it exists and cannot tell which page it is on,
+  and still allows adding to the page the user is on.
+- **A page carries one forum.** Two forums on the same page is not offered: the
+  action updates the existing layer instead.
 - **A custom forum domain cannot be verified from the browser.** The panel knows
   a Website Toolbox forum when the host is on one of Website Toolbox's own
   hosting domains (`src/lib/forumHost.ts`); for a custom domain it says so and
@@ -157,10 +185,10 @@ per Framer's CORS guide. Getting this wrong is a common submission failure.
 
 | Path | Role |
 |---|---|
-| `src/lib/embedUrl.ts` | Pure embed-URL/snippet builder (no DOM) — single source of truth |
-| `src/lib/embedUrl.test.ts` | Byte-match tests vs WT master rules |
+| `src/lib/forumComponent.ts` | The generated component (source, marker, names) + the one script-URL rule |
+| `src/lib/forumInstall.ts` | Create/reuse the code file, insert the instance, resolve the current page |
+| `src/lib/snippet.ts` | Paste-ready snippet for accounts that cannot insert (`Copy code`) |
+| `src/lib/embedUrl.ts` | `validateForumAddress` — https-only, real-host check, uses the same rule |
 | `src/lib/forumHost.ts` | Website Toolbox hosting domains; hosted vs custom host |
-| `src/lib/customCode.ts` | Reads back whether our snippet is already installed |
-| `src/lib/installEmbed.ts` | Add to site → clipboard fallback decision |
-| `src/App.tsx` | Plugin UI (React) — inputs, preview, confirm, Add to site / Copy |
+| `src/App.tsx` | Plugin UI (React) — address, page-aware action, confirm, Copy code |
 | `framer.json` | Plugin manifest (name, icon, canvas mode) |
