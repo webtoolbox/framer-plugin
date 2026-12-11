@@ -5,7 +5,8 @@
  * (`embed.updateEmbedCode()` on origin/master) and the admin embed page
  * (`cgi-bin/members/mb/embed`).
  *
- * Only the rules the panel's own inputs can produce are reproduced: the
+ * Used for the panel's live validation and for the URL the installed component
+ * builds at runtime (`forumComponent.ts` pins the two to each other): the
  * `<forum>/js/mb/embed.js` script URL and the admin's "show forum in full width"
  * toggle. The admin page's per-page embed ("Which forum page do you want to
  * embed?" → a `#<path>` fragment) is deliberately NOT offered here: neither the
@@ -89,28 +90,4 @@ export function buildEmbedUrl(input: EmbedUrlInput): EmbedUrlResult {
   }
 
   return { ok: true, embedUrl, hostname: parsed.hostname }
-}
-
-export type EmbedCodeResult =
-  | { ok: true; embedUrl: string; code: string }
-  | { ok: false; error: string }
-
-/**
- * Full paste-ready snippet, matching the WT admin embed code shape
- * (cgi-bin/members/mb/embed on master): wrapper comment, #wtEmbedCode div,
- * script#embedded_forum, noscript fallback.
- */
-export function buildEmbedCode(input: EmbedUrlInput): EmbedCodeResult {
-  const result = buildEmbedUrl(input)
-  if (!result.ok) return result
-
-  const forumHome = normalizeForumUrl(input.forumUrl) + "/"
-  const code =
-    "<!--Begin Website Toolbox Forum Embed Code-->\n" +
-    '<div id="wtEmbedCode">' +
-    `<script type="text/javascript" id="embedded_forum" src="${result.embedUrl}" ></script>` +
-    `<noscript><a href="${forumHome}">Forum</a></noscript>` +
-    "</div>\n" +
-    "<!--End Website Toolbox Forum Embed Code-->"
-  return { ...result, code }
 }

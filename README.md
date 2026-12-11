@@ -5,31 +5,36 @@ Adds your embedded forum to a Framer site in two clicks — no manual code pasti
 
 ## What it does
 
-- **Add to every page** — generates a WT-admin-shaped embed snippet and injects
-  it into the published site's custom code (`bodyEnd`), using Framer's official
-  `setCustomCode` plugin API, so it loads on every published page (after each
-  page's own content, since that is the only slot Custom Code offers). Custom
-  Code is gated behind a paid Framer plan, so when the install is refused the
-  snippet is copied to the clipboard instead and the panel names the Embed
-  component route.
-- **Copy code** — copies the same snippet for placement in a Framer **Embed
-  component** (Insert → Embed, set to HTML) at the spot on the page where the
-  forum should appear. This is the only way to choose a position *inside* a page:
-  the Custom Code API injects at the start or end of the head or body, nothing
-  finer. It is the same route the WordPress plugin gives you with an Elementor
-  HTML widget (where the WP plugin itself renders the forum in the page's
-  content slot, never at the end of the body).
-- Inputs: **Website Toolbox Forum Address** (required) and **Full width**
-  (toggle → `?fullwidth=0`). There is deliberately no forum-page picker: the
-  panel only builds `<forum>/js/mb/embed.js`, so the embed opens the forum home,
-  matching what the WordPress plugin (`//<forum>/js/mb/embed.js`) and the
-  Shopify app (`<forumUrl>/js/mb/embed.js`) ship.
+- **Add forum to this page** — puts the forum on **the page you are on**, with no
+  copy-paste: the plugin creates a small code component in the project
+  (`WebsiteToolboxForum.tsx`) and inserts **one instance of it into the current
+  page** via Framer's `createCodeFile` + `addComponentInstance` APIs, then selects
+  and sizes it. Press the button again with that layer selected and it updates the
+  existing instance instead of adding a second forum.
+- **The forum renders at runtime**, not from static markup: the component injects
+  `div#wtEmbedCode` + `script#embedded_forum` into its own box and the forum's own
+  `/js/mb/embed.js` builds the forum iframe inside it — the same runtime injection
+  the WordPress plugin does (`js/forum-embed.js`), and the shape WT's
+  `embed_uncompiled.js` looks for. `Full width` (unchecked) becomes `?fullwidth=0`
+  on that script URL.
+- Inputs: **Website Toolbox Forum Address** (required) and **Full width**. There
+  is deliberately no forum-page picker: the component only builds
+  `<forum>/js/mb/embed.js`, so the embed opens the forum home, matching what the
+  WordPress plugin (`//<forum>/js/mb/embed.js`) and the Shopify app
+  (`<forumUrl>/js/mb/embed.js`) ship.
 
-The generated URL is a **byte-match of the WT admin "Embed" page logic**
+**Why not Custom Code?** Framer's `setCustomCode` takes exactly
+`headStart | headEnd | bodyStart | bodyEnd` and nothing finer, so a snippet
+installed there lands at the very top or bottom of **every** page — wrong for a
+forum, and the reviewer's point when this shape replaced it. A layer on one page
+is the only page-scoped option the plugin API offers.
+
+The script URL rule is a **byte-match of the WT admin "Embed" page logic**
 (`data/js/wt_global/embed.js` → `updateEmbedCode()` on the Website-Toolbox repo's
-`origin/master`), for the inputs the panel has (address + full-width), and the
-snippet reproduces the admin snippet's shape (`cgi-bin/members/mb/embed`). Both
-are pinned by the unit tests in `src/lib/embedUrl.test.ts`.
+`origin/master`) for the inputs the panel has. The panel validates with
+`buildEmbedUrl` and the component builds the same URL at runtime; the unit suite
+in `src/lib/embedUrl.test.ts` pins the two against each other by *executing* the
+generated component's own function.
 
 ## Development
 
@@ -61,13 +66,16 @@ from there:
    The dialog **pre-fills `https://localhost:5173`** — change it to
    `http://localhost:5173`, because this dev server is plain HTTP. Left
    pre-filled, it fails silently and no panel appears.
-3. The panel appears in the editor; publish the site to see the installed embed
-   on the published pages.
+3. The panel appears in the editor. Press **Add forum to this page** and confirm:
+   the plugin creates `WebsiteToolboxForum.tsx` in the project, inserts one
+   instance of it on the page you are on, selects it and sizes it to the page
+   width. Move or resize the layer as you like. Publish the site to see the forum
+   — a code component renders on the published site, not in the editor canvas.
 
-**Add to site** installs the snippet as Custom Code (body end). Custom Code is a
-paid-plan feature in Framer, so if the call is refused — the account lacks the
-permission, or its plan does not cover Custom Code — the plugin copies the
-snippet to the clipboard instead, for placement in an Embed element.
+**Add forum to this page** writes a code file and a layer, so it stops for a
+confirmation first, and it is gated on Framer's own permission check
+(`createCodeFile`, `addComponentInstance`, `setAttributes`). An account without
+those permissions sees why, and nothing is written.
 
 ## Known limitations
 
@@ -76,10 +84,23 @@ snippet to the clipboard instead, for placement in an Embed element.
   `alt_embed_param` setting) is not offered here, so the embedded forum always
   opens its home page. Neither the WordPress plugin nor the Shopify app exposes
   a forum-page choice either.
+- **The forum is one layer on one page, by design.** The Custom Code route
+  (`setCustomCode`) was removed in this round: it can only inject at the start or
+  end of the head or body, i.e. on *every* published page, which is not what a
+  forum wants.
+- **An existing `WebsiteToolboxForum.tsx` is never overwritten.** The plugin
+  reuses the file if it is already in the project — it does not clobber edits —
+  and a file that exists but does not export `WebsiteToolboxForum` is reported
+  rather than replaced.
+- **The real Framer editor leg is not machine-verified.** The panel is exercised
+  in a mock host (30 checks) and the generated component's runtime is exercised
+  in a real browser against the real embed logic (13 checks), but Framer's own
+  canvas/compile step for a plugin-created code file needs an editor session,
+  which this sandbox cannot mint.
 - **A custom forum domain cannot be verified from the browser.** The panel knows
   a Website Toolbox forum when the host is on one of Website Toolbox's own
   hosting domains (`src/lib/forumHost.ts`); for a custom domain it says so and
-  asks you to confirm the address before installing. That is deliberate: the
+  asks you to confirm the address before adding the layer. That is deliberate: the
   forum's `/js/mb/embed.js` answers without an `Access-Control-Allow-Origin`
   header, so a fetch from the plugin cannot read it, and loading the script to
   see whether it runs would execute the very code being vetted; the public API
@@ -88,10 +109,9 @@ snippet to the clipboard instead, for placement in an Embed element.
 
 ## Runtime dependency
 
-The plugin itself makes no network requests. What it installs does: the snippet
-loads `<forum>/js/mb/embed.js` from the forum on every published page, so the
-published site depends on that URL staying reachable. Framer runs custom code on
-published pages only — the embed does not appear in the editor preview.
+The plugin itself makes no network requests. What it installs does: the layer's
+component loads `<forum>/js/mb/embed.js` from the forum on the published page, so
+the published site depends on that URL staying reachable.
 
 ## Release
 

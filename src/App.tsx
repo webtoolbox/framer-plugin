@@ -1,10 +1,14 @@
-import { framer, useIsAllowedTo } from "@framer/plugin"
-import type { CustomCode } from "@framer/plugin"
+import { framer, isComponentInstanceNode, useIsAllowedTo } from "@framer/plugin"
+import type { ComponentInstanceNode } from "@framer/plugin"
 import { useCallback, useEffect, useMemo, useState } from "react"
-import { buildEmbedCode, buildEmbedUrl } from "./lib/embedUrl.ts"
-import { installEmbed } from "./lib/installEmbed.ts"
+import { buildEmbedUrl } from "./lib/embedUrl.ts"
 import { classifyForumHost } from "./lib/forumHost.ts"
-import { readEmbedInstallState } from "./lib/customCode.ts"
+import {
+  FORUM_COMPONENT_FILE,
+  findForumCodeFile,
+  isForumInstance,
+} from "./lib/forumComponent.ts"
+import { insertForumIntoPage } from "./lib/forumInstall.ts"
 import "./App.css"
 
 framer.showUI({
@@ -18,65 +22,97 @@ interface Status {
   message: string
 }
 
+/** The label can't say what it will touch until we know what's on the page. */
+type Action =
+  | { kind: "insert"; label: string }
+  | { kind: "update"; label: string; nodeId: string }
+
+async function selectedForumNode(codeFileId: string): Promise<ComponentInstanceNode | null> {
+  const selection = await framer.getSelection()
+  const node = selection.find(
+    (n): n is ComponentInstanceNode =>
+      isComponentInstanceNode(n) && isForumInstance(n.componentIdentifier, codeFileId),
+  )
+  return node ?? null
+}
+
 export function App() {
   const [forumUrl, setForumUrl] = useState("")
   const [fullWidth, setFullWidth] = useState(true)
   const [status, setStatus] = useState<Status>({ kind: "idle", message: "" })
-  // Add to every page writes site-wide custom code, so it stops here for a
-  // confirmation first — Framer's publishing checklist requires one before an
-  // action that overwrites or inserts project custom code.
+  // Framer's publishing checklist wants a confirmation before an action that
+  // inserts content the user may not expect — this inserts a layer onto their page.
   const [confirming, setConfirming] = useState(false)
   const [customAcknowledged, setCustomAcknowledged] = useState(false)
-  const [installing, setInstalling] = useState(false)
-  const [installState, setInstallState] = useState({
-    installed: false,
-    disabled: false,
-  })
+  const [working, setWorking] = useState(false)
+  const [codeFileId, setCodeFileId] = useState<string | null>(null)
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null)
 
-  const preview = useMemo(
-    () => buildEmbedUrl({ forumUrl, fullWidth }),
-    [forumUrl, fullWidth],
-  )
-  // Live validation: show WHY the preview/buttons are unavailable while typing
-  // (otherwise invalid input just silently hides the preview — no feedback).
+  const preview = useMemo(() => buildEmbedUrl({ forumUrl, fullWidth }), [forumUrl, fullWidth])
   const liveError = !preview.ok && forumUrl.trim() !== "" ? preview.error : null
-  // setCustomCode is a protected method: Framer's own flow is to gate the
-  // control on the permission rather than call it optimistically.
-  const canInstall = useIsAllowedTo("setCustomCode")
+  // Every write this panel makes is a protected method, so gate the control on
+  // Framer's own permission check rather than calling and failing.
+  const canInstall = useIsAllowedTo("createCodeFile", "addComponentInstance", "setAttributes")
   const host = preview.ok ? classifyForumHost(preview.hostname) : null
   const customHost = host?.kind === "custom" ? host.hostname : null
 
-  // What the site already carries. Custom code is scoped per plugin and per
-  // location, so bodyEnd is the whole story, and reading it means the panel
-  // never offers an install that has already happened.
-  const applyCustomCode = useCallback((customCode: CustomCode | null) => {
-    setInstallState(readEmbedInstallState(customCode))
+  // Which of our instances is selected decides whether the button inserts or
+  // updates — pressing it twice must not stack two forums on one page.
+  const refreshSelection = useCallback(async (fileId: string | null) => {
+    if (!fileId) {
+      setSelectedNodeId(null)
+      return
+    }
+    try {
+      const node = await selectedForumNode(fileId)
+      setSelectedNodeId(node?.id ?? null)
+    } catch {
+      setSelectedNodeId(null)
+    }
   }, [])
 
   useEffect(() => {
     let active = true
     framer
-      .getCustomCode()
-      .then((customCode) => {
-        if (active) applyCustomCode(customCode)
+      .getCodeFiles()
+      .then((files) => {
+        if (!active) return
+        const file = findForumCodeFile(files)
+        setCodeFileId(file?.id ?? null)
+        void refreshSelection(file?.id ?? null)
       })
       .catch(() => {
-        /* Not fatal: the panel still installs and reports its own result. */
+        /* Not fatal: the insert path reports its own failure. */
       })
-    const unsubscribe = framer.subscribeToCustomCode(applyCustomCode)
+    const unsubscribe = framer.subscribeToSelection((selection) => {
+      if (!active) return
+      setCodeFileId((fileId) => {
+        if (fileId) {
+          const node = selection.find(
+            (n) => isComponentInstanceNode(n) && isForumInstance(n.componentIdentifier, fileId),
+          )
+          setSelectedNodeId(node?.id ?? null)
+        }
+        return fileId
+      })
+    })
     return () => {
       active = false
       unsubscribe()
     }
-  }, [applyCustomCode])
+  }, [refreshSelection])
+
+  const action: Action = selectedNodeId
+    ? { kind: "update", label: "Update the forum on this page", nodeId: selectedNodeId }
+    : { kind: "insert", label: "Add forum to this page" }
 
   const resetForm = () => {
     setConfirming(false)
     setCustomAcknowledged(false)
   }
 
-  const handleAddToSite = () => {
-    const built = buildEmbedCode({ forumUrl, fullWidth })
+  const handleStart = () => {
+    const built = buildEmbedUrl({ forumUrl, fullWidth })
     if (!built.ok) {
       setStatus({ kind: "error", message: built.error })
       return
@@ -86,69 +122,72 @@ export function App() {
     setConfirming(true)
   }
 
-  const handleConfirmInstall = async () => {
-    const built = buildEmbedCode({ forumUrl, fullWidth })
+  const handleConfirm = async () => {
+    const built = buildEmbedUrl({ forumUrl, fullWidth })
     if (!built.ok) {
       resetForm()
       setStatus({ kind: "error", message: built.error })
       return
     }
-    setInstalling(true)
-    // WT admin's embed snippet is a site-level <script>; Framer's official
-    // slot for site-wide HTML is custom code — inject at bodyEnd so the embed
-    // script runs after the page content exists. Framer gates Custom Code
-    // behind a paid plan (and a limited collaborator can be refused outright),
-    // so a refusal falls back to the clipboard instead of dead-ending.
-    const result = await installEmbed(
-      built.code,
-      (code) => framer.setCustomCode({ html: code, location: "bodyEnd" }),
-      (code) => navigator.clipboard.writeText(code),
-    )
-    setInstalling(false)
-    resetForm()
-    if (result.status === "installed") {
-      setStatus({
-        kind: "ok",
-        message:
-          "Forum embed added to your site's custom code, so it loads on every " +
-          "published page. Publish the site to see the forum.",
-      })
-    } else if (result.status === "copied") {
-      setStatus({
-        kind: "error",
-        message:
-          `Couldn't add it to the site automatically (${result.reason}). ` +
-          "The embed code is on your clipboard — paste it into an Embed " +
-          "component where the forum should appear instead.",
-      })
-    } else {
-      setStatus({
-        kind: "error",
-        message:
-          `Couldn't add it to the site automatically (${result.reason}), and ` +
-          "the clipboard is unavailable too. Copy the embed code from your " +
-          "forum's admin Embed page and paste it into an Embed component.",
-      })
-    }
-  }
+    setWorking(true)
+    let nextCodeFileId = codeFileId
 
-  const handleCopy = async () => {
-    const built = buildEmbedCode({ forumUrl, fullWidth })
-    if (!built.ok) {
-      setStatus({ kind: "error", message: built.error })
+    if (action.kind === "update") {
+      // The instance is already on the page: write the new address onto it.
+      try {
+        const node = (await framer.getNode(action.nodeId)) as ComponentInstanceNode | null
+        if (!node) throw new Error("the forum layer is no longer on this page")
+        await node.setAttributes({ controls: { forumUrl, fullWidth } })
+        setStatus({ kind: "ok", message: "The forum on this page now uses this address." })
+        await refreshSelection(nextCodeFileId)
+      } catch (error) {
+        setStatus({
+          kind: "error",
+          message: `Couldn't update the forum layer: ${
+            error instanceof Error ? error.message : String(error)
+          }`,
+        })
+      }
+      setWorking(false)
+      resetForm()
       return
     }
-    try {
-      await navigator.clipboard.writeText(built.code)
-      setStatus({ kind: "ok", message: "Embed code copied to clipboard." })
-    } catch (e) {
-      setStatus({
-        kind: "error",
-        message: `Couldn't copy to the clipboard: ${
-          e instanceof Error ? e.message : String(e)
-        }.`,
-      })
+
+    const result = await insertForumIntoPage(
+      {
+        getCodeFiles: () => framer.getCodeFiles(),
+        createCodeFile: (name, source) => framer.createCodeFile(name, source),
+        addComponentInstance: (options) => framer.addComponentInstance(options),
+      },
+      { forumUrl, fullWidth },
+    )
+    setWorking(false)
+    resetForm()
+
+    if (result.status === "failed") {
+      setStatus({ kind: "error", message: `Couldn't add the forum to this page: ${result.reason}` })
+      return
     }
+
+    nextCodeFileId = result.codeFileId
+    setCodeFileId(result.codeFileId)
+    try {
+      const node = (await framer.getNode(result.nodeId)) as ComponentInstanceNode | null
+      // Fill the page width, and give the forum a usable height before the embed
+      // script starts resizing itself.
+      await node?.setAttributes({ width: "100%", height: 700 })
+      await framer.setSelection([result.nodeId])
+      await framer.zoomIntoView([result.nodeId])
+    } catch {
+      /* Sizing/selection are conveniences; the layer is already inserted. */
+    }
+    setSelectedNodeId(result.nodeId)
+    setStatus({
+      kind: "ok",
+      message: result.createdFile
+        ? `Forum added to this page (as ${FORUM_COMPONENT_FILE}). Publish to see it.`
+        : "Forum added to this page. Publish to see it.",
+    })
   }
 
   return (
@@ -183,38 +222,28 @@ export function App() {
 
       {customHost && (
         <p className="wtbx-note">
-          <b>{customHost}</b> is a custom domain, which this plugin cannot
-          verify from the browser — you will confirm it before anything is
-          installed.
-        </p>
-      )}
-
-      {installState.installed && (
-        <p className={installState.disabled ? "wtbx-status-error" : "wtbx-status-ok"}>
-          {installState.disabled
-            ? "The forum embed is installed on this site, but it is turned off in Framer's Custom Code settings. Framer does not let a plugin switch it back on — enable it there."
-            : "The forum embed is already installed on this site (Custom Code body end — every page). Installing again replaces it."}
+          <b>{customHost}</b> is a custom domain, which this plugin cannot verify
+          from the browser — you will confirm it before anything is added.
         </p>
       )}
 
       {confirming ? (
         <div className="wtbx-confirm">
-          <p className="wtbx-confirm-title">Add the forum to every page?</p>
-          <p className="wtbx-note">
-            This adds the Website Toolbox embed script to <b>Custom Code (body
-            end)</b>, so it loads on every published page — after that page's
-            own content. Publish the site to see it.
+          <p className="wtbx-confirm-title">
+            {action.kind === "update"
+              ? "Update this page's forum?"
+              : "Add the forum to this page?"}
           </p>
           <p className="wtbx-note">
-            To put the forum at one spot on a single page instead, cancel and
-            use <b>Copy code</b> with an Embed component.
+            This adds a Website Toolbox forum layer to <b>the page you are on</b> —
+            the forum's own page, not every page of the site. You can move or
+            resize it afterwards. Publish the site to see the forum.
           </p>
           {customHost && (
             <>
               <p className="wtbx-note">
-                We could not confirm that <b>{customHost}</b> is a Website
-                Toolbox forum, and the published site would load a script from
-                it.
+                We could not confirm that <b>{customHost}</b> is a Website Toolbox
+                forum, and the published page would load a script from it.
               </p>
               <label className="wtbx-checkbox">
                 <input
@@ -229,12 +258,18 @@ export function App() {
           <div className="wtbx-actions">
             <button
               className="framer-button-primary"
-              onClick={handleConfirmInstall}
-              disabled={installing || (customHost !== null && !customAcknowledged)}
+              onClick={handleConfirm}
+              disabled={working || (customHost !== null && !customAcknowledged)}
             >
-              {installing ? "Installing…" : "Confirm & install"}
+              {working
+                ? action.kind === "update"
+                  ? "Updating…"
+                  : "Adding…"
+                : action.kind === "update"
+                  ? "Confirm & update"
+                  : "Confirm & add"}
             </button>
-            <button onClick={resetForm} disabled={installing}>
+            <button onClick={resetForm} disabled={working}>
               Cancel
             </button>
           </div>
@@ -243,44 +278,28 @@ export function App() {
         <div className="wtbx-actions">
           <button
             className="framer-button-primary"
-            onClick={handleAddToSite}
+            onClick={handleStart}
             disabled={!preview.ok || !canInstall}
             title={
               canInstall
                 ? undefined
-                : "Automatic install isn't available for this account — use Copy code."
+                : "This account can't add layers or code files to the project — ask the project owner."
             }
           >
-            Add to every page
-          </button>
-          <button onClick={handleCopy} disabled={!preview.ok}>
-            Copy code
+            {action.label}
           </button>
         </div>
       )}
 
-      {preview.ok && !confirming && (
-        <p className="wtbx-note">
-          For one page, use <b>Copy code</b> and paste it into an Embed
-          component where the forum should appear (Insert → Embed, then set it
-          to HTML).
-        </p>
-      )}
-
       {preview.ok && !canInstall && (
         <p className="wtbx-note">
-          Automatic install isn't available for this account (Custom Code needs
-          a paid Framer plan or edit permission) — use <b>Copy code</b> with an
-          Embed component instead.
+          This account can't add layers or code files to a Framer project (edit
+          permission is required) — ask the project owner to run this plugin.
         </p>
       )}
 
       {status.kind !== "idle" && (
-        <p
-          className={
-            status.kind === "error" ? "wtbx-status-error" : "wtbx-status-ok"
-          }
-        >
+        <p className={status.kind === "error" ? "wtbx-status-error" : "wtbx-status-ok"}>
           {status.message}
         </p>
       )}

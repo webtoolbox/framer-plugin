@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { buildEmbedCode, buildEmbedUrl } from "./embedUrl.ts"
+import { buildEmbedUrl } from "./embedUrl.ts"
+import { forumScriptUrl } from "./forumComponent.ts"
 
 const FORUM = "https://acme.websitetoolbox.com"
 
@@ -71,6 +72,22 @@ describe("buildEmbedUrl — WT master updateEmbedCode() byte-match rules", () =>
     expect(r.ok && r.embedUrl).toBe(`${FORUM}/js/mb/embed.js`)
   })
 
+  it("parity: the component's runtime URL rule matches the validator's", () => {
+    // The installed component builds this URL at runtime from its property
+    // control; if the two rules ever drift, the panel would validate one URL and
+    // the published page would load another.
+    for (const input of [
+      { forumUrl: FORUM, fullWidth: true },
+      { forumUrl: FORUM, fullWidth: false },
+      { forumUrl: `${FORUM}/`, fullWidth: true },
+      { forumUrl: "acme.websitetoolbox.com", fullWidth: false },
+    ]) {
+      const built = buildEmbedUrl(input)
+      expect(built.ok, JSON.stringify(input)).toBe(true)
+      if (built.ok) expect(forumScriptUrl(input.forumUrl, input.fullWidth)).toBe(built.embedUrl)
+    }
+  })
+
   it("fullwidth rule: unchecked → ?fullwidth=0 appended", () => {
     const r = buildEmbedUrl({ forumUrl: FORUM, fullWidth: false })
     expect(r.ok && r.embedUrl).toBe(`${FORUM}/js/mb/embed.js?fullwidth=0`)
@@ -90,38 +107,5 @@ describe("buildEmbedUrl — WT master updateEmbedCode() byte-match rules", () =>
   it("garbage forum URL → invalid URL error", () => {
     const r = buildEmbedUrl({ forumUrl: "http://" })
     expect(r.ok).toBe(false)
-  })
-})
-
-describe("buildEmbedCode — WT admin snippet shape", () => {
-  it("wraps script in #wtEmbedCode div with comments + noscript (master shape)", () => {
-    const r = buildEmbedCode({ forumUrl: FORUM, fullWidth: false })
-    expect(r.ok).toBe(true)
-    if (r.ok) {
-      expect(r.code).toContain("<!--Begin Website Toolbox Forum Embed Code-->")
-      expect(r.code).toContain('<div id="wtEmbedCode">')
-      expect(r.code).toContain(
-        `<script type="text/javascript" id="embedded_forum" src="${FORUM}/js/mb/embed.js?fullwidth=0" ></script>`,
-      )
-      expect(r.code).toContain(`<noscript><a href="${FORUM}/">Forum</a></noscript>`)
-      expect(r.code).toContain("<!--End Website Toolbox Forum Embed Code-->")
-    }
-  })
-
-  it("propagates builder errors", () => {
-    const r = buildEmbedCode({ forumUrl: "" })
-    expect(r.ok).toBe(false)
-  })
-
-  it("pins the snippet bytes (WT admin shape, so a refactor cannot drift it)", () => {
-    const r = buildEmbedCode({ forumUrl: FORUM, fullWidth: false })
-    expect(r.ok && r.code).toBe(
-      "<!--Begin Website Toolbox Forum Embed Code-->\n" +
-        '<div id="wtEmbedCode">' +
-        `<script type="text/javascript" id="embedded_forum" src="${FORUM}/js/mb/embed.js?fullwidth=0" ></script>` +
-        `<noscript><a href="${FORUM}/">Forum</a></noscript>` +
-        "</div>\n" +
-        "<!--End Website Toolbox Forum Embed Code-->",
-    )
   })
 })
